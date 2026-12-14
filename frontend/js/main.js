@@ -77,6 +77,16 @@ globe.on('pickGlobe', guard(async ({ lat, lon }) => {
 }));
 globe.on('hover', ({ hit, x, y }) => ui.showTooltip(hit, x, y));
 
+// ---- gavetas no celular
+document.querySelectorAll('.drawer-toggle').forEach((btn) => {
+  btn.onclick = () => {
+    const panel = $(btn.dataset.panel);
+    const open = !panel.classList.contains('open');
+    document.querySelectorAll('.panel').forEach((p) => p.classList.remove('open'));
+    panel.classList.toggle('open', open);
+  };
+});
+
 // ---- boot
 (async function boot() {
   try {

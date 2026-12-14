@@ -121,3 +121,53 @@ select { width: 100%; margin-bottom: 6px; }
   .panel { width: 260px; }
   #legend { display: none; }
 }
+
+/* ---------- Globo estilo Mapas da Apple ---------- */
+.geo-label { text-align: center; pointer-events: none; transition: opacity 0.15s; white-space: nowrap; }
+.geo-label.ocean {
+  font: italic 600 14px/1.15 "SF Pro Rounded", ui-rounded, "Nunito", system-ui, sans-serif;
+  color: #6f93d8; letter-spacing: 1.2px;
+  text-shadow: 0 0 2px #071530, 0 0 6px #071530;
+}
+.geo-label.continent {
+  font: 600 15px/1.35 "SF Pro Text", system-ui, sans-serif;
+  color: #c9c3dc; letter-spacing: 7px;
+  text-shadow: 0 0 2px #000, 0 0 6px #000;
+}
+.nation-label {
+  color: #e6edf7; font: 600 10px system-ui, sans-serif; letter-spacing: 1px;
+  text-shadow: 0 0 3px #000, 0 0 6px #000; padding: 1px 3px;
+}
+
+#compass {
+  position: fixed; left: 338px; bottom: 64px; z-index: 4; width: 66px; height: 66px; padding: 0;
+  border-radius: 50%; background: rgba(28, 28, 32, 0.92); border: none; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); display: grid; place-items: center;
+}
+#compass .dial { position: absolute; inset: 0; transition: transform 0.05s linear; }
+#compass .dial i {
+  position: absolute; left: 50%; top: 50%; width: 2px; height: 5px; margin: -2.5px 0 0 -1px;
+  background: #6d6d73; border-radius: 1px;
+}
+#compass .dial i.major { height: 7px; margin-top: -3.5px; background: #b5b5bb; }
+#compass .north {
+  position: absolute; left: 50%; top: 3px; margin-left: -5px; width: 0; height: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 9px solid #ff3b30;
+}
+#compass .dir { position: relative; color: #fff; font: 600 22px system-ui, sans-serif; }
+
+/* ---------- Celular: painéis viram gavetas ---------- */
+.drawer-toggle { display: none; }
+@media (max-width: 760px) {
+  #topbar { pointer-events: auto; gap: 10px; }
+  .tick { display: none; }
+  .drawer-toggle { display: inline-block; padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+  .conn { font-size: 0; width: 10px; height: 10px; padding: 0; background: currentColor; }
+  .panel { width: auto; left: 8px !important; right: 8px !important; top: 50px; bottom: 96px;
+           transform: translateY(calc(100% + 140px)); transition: transform 0.25s ease; }
+  .panel.open { transform: none; }
+  #compass { left: 14px; bottom: 24px; width: 58px; height: 58px; }
+  #legend { display: none; }
+  .geo-label.ocean { font-size: 12px; }
+  .geo-label.continent { font-size: 12px; letter-spacing: 5px; }
+}

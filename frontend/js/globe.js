@@ -3,14 +3,31 @@
 // x = cos(lat)cos(lon), y = sin(lat), z = -cos(lat)sin(lon).
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TrackballControls } from 'three/addons/controls/TrackballControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 const COLORS = {
   mine: 0xffb648, refinery: 0x7cf29a, open: 0x39d0ff, embargo: 0xff9f1c,
   blockade: 0xff3b5c, ship: 0xffffff, held: 0xff3b5c, chokepoint: 0x8aa0c0,
 };
-const EARTH_TEXTURE = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/earth_atmos_2048.jpg';
+// Texturas: primeiro tenta a pasta local assets/textures/ (coloque ali uma Blue Marble da NASA,
+// domínio público, para funcionar offline); se não existir, usa a cópia do repositório do three.js.
+const TEXTURE_SOURCES = {
+  day:   ['assets/textures/earth_day.jpg',   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/earth_atmos_2048.jpg'],
+  ocean: ['assets/textures/earth_ocean.jpg', 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/earth_specular_2048.jpg'],
+};
+
+// Rótulos geográficos no estilo do Mapas da Apple
+const OCEANS = [
+  ['Pacífico Norte', 32, -155], ['Oceano Pacífico Sul', -28, -125], ['Atlântico Norte', 33, -42],
+  ['Oceano Atlântico Sul', -24, -15], ['Oceano Índico', -18, 78], ['Oceano Ártico', 82, -20],
+  ['Oceano Antártico', -62, 60],
+];
+const CONTINENTS = [
+  ['AMÉRICA DO NORTE', 46, -102], ['AMÉRICA DO SUL', -14, -60], ['EUROPA', 53, 18], ['ÁFRICA', 6, 20],
+  ['ÁSIA', 48, 92], ['OCEANIA', -24, 134], ['ANTÁRTIDA', -80, 30],
+];
+const CARDINALS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
 const MAX_SHIPS = 4096;
 
 export const toVec = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -55,7 +72,9 @@ export class Globe {
 
     this.#initScene();
     this.#initEarth();
+    this.#initGeoLabels();
     this.#initShips();
+    this.#initCompass();
     this.#bindEvents();
     this.renderer.setAnimationLoop(() => this.#frame());
   }
@@ -67,8 +86,9 @@ export class Globe {
   #initScene() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, w / h, 0.01, 100);
-    this.camera.position.copy(latLonToVec(10, -30, 3.4));
+    this.scene.background = new THREE.Color(0x000000);
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.01, 200);
+    this.camera.position.copy(latLonToVec(-12, -52, this.#fitDistance(w / h)));
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -80,26 +100,29 @@ export class Globe {
     Object.assign(this.labelRenderer.domElement.style, { position: 'absolute', top: '0', pointerEvents: 'none' });
     this.container.appendChild(this.labelRenderer.domElement);
 
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.minDistance = 1.3;
-    this.controls.maxDistance = 8;
-    this.controls.rotateSpeed = 0.5;
+    // Rotação livre (como no Mapas): o norte não fica preso ao topo da tela
+    this.controls = new TrackballControls(this.camera, this.renderer.domElement);
+    this.controls.rotateSpeed = 2.4;
+    this.controls.zoomSpeed = 0.9;
+    this.controls.noPan = true;
+    this.controls.staticMoving = false;
+    this.controls.dynamicDampingFactor = 0.12;
+    this.controls.minDistance = 1.25;
+    this.controls.maxDistance = 9;
 
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(5, 3, 5);
-    this.scene.add(sun);
-
-    // Estrelas
-    const starGeo = new THREE.BufferGeometry();
-    const pos = new Float32Array(3000 * 3);
-    for (let i = 0; i < pos.length; i += 3) {
-      const v = new THREE.Vector3().randomDirection().multiplyScalar(30 + Math.random() * 20);
-      pos.set([v.x, v.y, v.z], i);
+    // Estrelas: pontos pequenos e esparsos, brilho variado
+    const n = 2200;
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3().randomDirection().multiplyScalar(80 + Math.random() * 40);
+      pos.set([v.x, v.y, v.z], i * 3);
+      const b = 0.25 + Math.random() ** 3 * 0.75;
+      col.set([b, b, b], i * 3);
     }
+    const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x8899bb, size: 0.06 })));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true })));
 
     this.world = new THREE.Group();
     this.scene.add(this.world);
@@ -110,59 +133,177 @@ export class Globe {
     this.pointer = new THREE.Vector2();
   }
 
+  /** Distância em que o globo ocupa ~78% da menor dimensão da tela. */
+  #fitDistance(aspect) {
+    const halfV = THREE.MathUtils.degToRad(40) / 2;
+    const half = Math.atan(Math.tan(halfV) * Math.min(1, aspect));
+    return 1 / Math.sin(half * 0.78);
+  }
+
   #initEarth() {
-    const geo = new THREE.SphereGeometry(1, 128, 96);
-    const mat = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 12, specular: 0x223344 });
-    mat.map = this.#fallbackTexture();
-    new THREE.TextureLoader().load(EARTH_TEXTURE, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-      mat.map = tex;
-      mat.color.setHex(0x9aa6b8); // escurece a textura para destacar as camadas de dados
-      mat.needsUpdate = true;
+    const fallback = this.#fallbackTexture();
+    this.earthUniforms = {
+      dayMap: { value: fallback },
+      oceanMask: { value: null },
+      hasOcean: { value: 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.earthUniforms,
+      vertexShader: /* glsl */`
+        varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalV = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform sampler2D dayMap; uniform sampler2D oceanMask; uniform float hasOcean;
+        varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
+        float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+        void main() {
+          vec3 day = texture2D(dayMap, vUv).rgb;
+          // máscara de oceano: mapa especular (água = branco); sem ele, estima pela cor azulada
+          float ocean = hasOcean > 0.5 ? texture2D(oceanMask, vUv).r
+                                       : smoothstep(0.02, 0.12, day.b - max(day.r, day.g));
+          // Oceano: azul-marinho profundo, com plataforma continental um pouco mais clara
+          float shelf = smoothstep(0.30, 0.52, luma(day));
+          // (valores lineares; a saída é convertida para sRGB, ~#16244f e ~#2a4a7f)
+          vec3 deep = vec3(0.008, 0.018, 0.078);
+          vec3 shallow = vec3(0.024, 0.068, 0.215);
+          vec3 sea = mix(deep, shallow, shelf);
+          // Terra: satélite levemente esverdeado/azulado e menos saturado (visual do Mapas)
+          vec3 land = mix(vec3(luma(day)), day, 0.8);
+          land = pow(land, vec3(0.85)) * vec3(0.80, 1.0, 0.96) * 1.25;
+          vec3 col = mix(land, sea, ocean);
+          // Iluminação suave vinda da câmera (globo todo iluminado, sem noite)
+          float ndv = max(dot(vNormalV, vViewDir), 0.0);
+          col *= 0.72 + 0.28 * pow(ndv, 0.6);
+          // Borda de atmosfera fina e clara
+          float rim = pow(1.0 - ndv, 6.0);
+          col = mix(col, vec3(0.16, 0.30, 0.78), rim * 0.7);
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`,
     });
-    this.earth = new THREE.Mesh(geo, mat);
+    this.earth = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 120), mat);
     this.world.add(this.earth);
 
-    // Graticule (paralelos e meridianos a cada 30°)
-    const grat = new THREE.Group();
-    const gm = new THREE.LineBasicMaterial({ color: 0x3a5a80, transparent: true, opacity: 0.25 });
-    for (let lat = -60; lat <= 60; lat += 30) {
-      const pts = [];
-      for (let lon = -180; lon <= 180; lon += 3) pts.push(latLonToVec(lat, lon, 1.001));
-      grat.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gm));
-    }
-    for (let lon = -180; lon < 180; lon += 30) {
-      const pts = [];
-      for (let lat = -90; lat <= 90; lat += 3) pts.push(latLonToVec(lat, lon, 1.001));
-      grat.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gm));
-    }
-    this.world.add(grat);
+    this.#loadFirst(TEXTURE_SOURCES.day, (tex) => { this.earthUniforms.dayMap.value = tex; });
+    this.#loadFirst(TEXTURE_SOURCES.ocean, (tex) => {
+      this.earthUniforms.oceanMask.value = tex;
+      this.earthUniforms.hasOcean.value = 1;
+    }, false);
 
-    // Atmosfera (fresnel)
-    const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(1.06, 64, 48),
+    // Linha do Equador (contínua), trópicos e círculos polares (tracejados)
+    const solid = new THREE.LineBasicMaterial({ color: 0xc8d6ee, transparent: true, opacity: 0.55 });
+    const dashed = new THREE.LineDashedMaterial({ color: 0xc8d6ee, transparent: true, opacity: 0.45, dashSize: 0.012, gapSize: 0.01 });
+    const parallel = (lat, material) => {
+      const pts = [];
+      for (let lon = -180; lon <= 180; lon += 1) pts.push(latLonToVec(lat, lon, 1.0015));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), material);
+      line.computeLineDistances();
+      this.world.add(line);
+    };
+    parallel(0, solid);
+    for (const lat of [23.44, -23.44, 66.56, -66.56]) parallel(lat, dashed);
+
+    // Halo externo bem fino
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(1.018, 96, 64),
       new THREE.ShaderMaterial({
         transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
         vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix*normal);
           gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-        fragmentShader: `varying vec3 vN; void main(){ float i = pow(0.75 - dot(vN, vec3(0,0,1.0)), 3.0);
-          gl_FragColor = vec4(0.22,0.65,1.0,1.0)*i; }`,
+        fragmentShader: `varying vec3 vN; void main(){ float i = pow(clamp(0.45 - dot(vN, vec3(0,0,1.0)), 0.0, 1.0), 6.0) * 14.0;
+          gl_FragColor = vec4(0.45,0.65,1.0,1.0)*i; }`,
       }));
-    this.scene.add(atmo);
+    this.scene.add(halo);
+  }
+
+  /** Carrega a primeira URL que responder. */
+  #loadFirst(urls, onLoad, srgb = true, i = 0) {
+    if (i >= urls.length) return;
+    new THREE.TextureLoader().load(urls[i], (tex) => {
+      if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      onLoad(tex);
+    }, undefined, () => this.#loadFirst(urls, onLoad, srgb, i + 1));
   }
 
   /** Textura procedural usada enquanto (ou se) a textura da Terra não carregar. */
   #fallbackTexture() {
     const c = document.createElement('canvas');
-    c.width = 1024; c.height = 512;
+    c.width = 64; c.height = 32;
     const g = c.getContext('2d');
-    const grd = g.createLinearGradient(0, 0, 0, 512);
-    grd.addColorStop(0, '#0b2140'); grd.addColorStop(0.5, '#0f2d55'); grd.addColorStop(1, '#0b2140');
-    g.fillStyle = grd; g.fillRect(0, 0, 1024, 512);
+    g.fillStyle = '#0a1f4a'; g.fillRect(0, 0, 64, 32);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
+  }
+
+  #initGeoLabels() {
+    this.geoLabels = [];
+    const add = (text, lat, lon, cls) => {
+      const el = document.createElement('div');
+      el.className = `geo-label ${cls}`;
+      // oceanos: uma palavra por linha ("Atlântico / Norte"); continentes: "AMÉRICA / DO NORTE"
+      el.innerHTML = cls === 'ocean' ? text.split(' ').join('<br>') : text.replace(' ', '<br>');
+      const obj = new CSS2DObject(el);
+      const normal = latLonToVec(lat, lon);
+      obj.position.copy(normal.clone().multiplyScalar(1.01));
+      this.world.add(obj);
+      this.geoLabels.push({ el, normal, cls });
+    };
+    OCEANS.forEach(([t, la, lo]) => add(t, la, lo, 'ocean'));
+    CONTINENTS.forEach(([t, la, lo]) => add(t, la, lo, 'continent'));
+  }
+
+  #initCompass() {
+    const el = document.createElement('button');
+    el.id = 'compass';
+    el.title = 'Bússola — toque para orientar o norte para cima';
+    const ticks = Array.from({ length: 24 }, (_, i) =>
+      `<i style="transform:rotate(${i * 15}deg) translateY(-24px)" class="${i % 6 === 0 ? 'major' : ''}"></i>`).join('');
+    el.innerHTML = `<div class="dial">${ticks}<b class="north"></b></div><span class="dir">N</span>`;
+    document.body.appendChild(el);
+    this.compass = { el, dial: el.querySelector('.dial'), dir: el.querySelector('.dir'), heading: 0 };
+    el.addEventListener('click', () => { this._alignNorth = true; });
+  }
+
+  /** Rumo (rad) do topo da tela em relação ao norte, no ponto do globo voltado para a câmera. */
+  #heading() {
+    const p = this.camera.position.clone().normalize();
+    const north = new THREE.Vector3(0, 1, 0).sub(p.clone().multiplyScalar(p.y));
+    if (north.lengthSq() < 1e-6) return this.compass.heading; // sobre um polo
+    north.normalize();
+    const east = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), p).normalize();
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    up.sub(p.clone().multiplyScalar(up.dot(p)));
+    return Math.atan2(up.dot(east), up.dot(north));
+  }
+
+  #updateCompass() {
+    let h = this.#heading();
+    if (this._alignNorth) {
+      // gira a câmera em torno do eixo de visão até o norte apontar para cima
+      const axis = this.camera.position.clone().normalize();
+      const step = Math.sign(h) * THREE.MathUtils.clamp(Math.abs(h) * 0.25, 0.003, 0.3);
+      this.camera.up.applyAxisAngle(axis, step);
+      this.camera.lookAt(0, 0, 0);
+      const h2 = this.#heading();
+      if (Math.abs(h2) > Math.abs(h)) { // sentido errado: desfaz e inverte
+        this.camera.up.applyAxisAngle(axis, -2 * step);
+        this.camera.lookAt(0, 0, 0);
+      }
+      h = this.#heading();
+      if (Math.abs(h) < 0.004) this._alignNorth = false;
+    }
+    this.compass.heading = h;
+    this.compass.dial.style.transform = `rotate(${-h}rad)`;
+    const deg = (THREE.MathUtils.radToDeg(h) + 360) % 360;
+    this.compass.dir.textContent = CARDINALS[Math.round(deg / 45) % 8];
   }
 
   #initShips() {
@@ -209,8 +350,7 @@ export class Globe {
       const el = document.createElement('div');
       el.textContent = n.code;
       el.title = n.name;
-      Object.assign(el.style, { color: '#9fb4d0', font: '600 10px system-ui', letterSpacing: '1px',
-        textShadow: '0 0 4px #000', padding: '1px 3px' });
+      el.className = 'nation-label';
       const obj = new CSS2DObject(el);
       obj.position.copy(toVec(n.pos).multiplyScalar(1.03));
       this.world.add(obj);
@@ -371,9 +511,17 @@ export class Globe {
       b.sphere.material.opacity = 0.14 + 0.08 * Math.sin(now / 400);
     }
 
-    // rótulos só no hemisfério visível
+    // rótulos: só no hemisfério visível, com fade perto da borda; nível de detalhe pelo zoom
     const camDir = this.camera.position.clone().normalize();
-    for (const l of this.nationLabels.values()) l.el.style.opacity = l.normal.dot(camDir) > 0.15 ? '1' : '0';
+    const dist = this.camera.position.length();
+    const fade = (d) => THREE.MathUtils.smoothstep(d, 0.3, 0.55);
+    for (const l of this.geoLabels) {
+      const show = l.cls === 'ocean' ? 1 : THREE.MathUtils.smoothstep(dist, 1.8, 2.4);
+      l.el.style.opacity = (fade(l.normal.dot(camDir)) * show).toFixed(2);
+    }
+    const nationShow = 1 - THREE.MathUtils.smoothstep(dist, 2.2, 3.0);
+    for (const l of this.nationLabels.values()) l.el.style.opacity = (fade(l.normal.dot(camDir)) * nationShow).toFixed(2);
+    this.#updateCompass();
 
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
@@ -387,6 +535,7 @@ export class Globe {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.labelRenderer.setSize(w, h);
+      this.controls.handleResize();
     });
 
     const el = this.renderer.domElement;
