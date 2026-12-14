@@ -1,0 +1,43 @@
+# ---- Java / Maven ----
+target/
+*.class
+*.jar
+*.war
+*.log
+hs_err_pid*
+dependency-reduced-pom.xml
+
+# ---- Eclipse ----
+.metadata/
+.recommenders/
+.project
+.classpath
+.settings/
+.factorypath
+bin/
+tmp/
+*.tmp
+*.bak
+*.swp
+*~.nib
+local.properties
+.loadpath
+
+# ---- IntelliJ / VS Code (colaboradores) ----
+.idea/
+*.iml
+.vscode/
+
+# ---- Frontend ----
+node_modules/
+dist/
+.cache/
+npm-debug.log*
+
+# ---- SO ----
+.DS_Store
+Thumbs.db
+
+# ---- Segredos ----
+.env
+*.env.local
