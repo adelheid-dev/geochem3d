@@ -1,15 +1,6 @@
 package io.geochem3d.geopolitics;
 
-/**
- * Aresta dirigida do grafo comercial: como {@code from} trata importações vindas de {@code to}.
- *
- * <ul>
- *   <li>{@code relation} ∈ [−1, 1]: hostilidade (−1) a aliança (+1)</li>
- *   <li>{@code tariff} ∈ [0, 1]: tarifa ad valorem aplicada</li>
- *   <li>{@code embargo}: bloqueio total de comércio</li>
- *   <li>{@code pinned}: definido manualmente via API; a simulação não altera</li>
- * </ul>
- */
+
 public final class TradeRelation {
 
     private final String from, to;
