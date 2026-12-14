@@ -314,14 +314,6 @@ geochem3d/
 | 4 | Frontend 3D conectado à API | ✅ |
 | 5 | Testes de stress e refinamento visual | ✅ |
 
-**Próximos passos**
-
-- [ ] Rotas marítimas reais: grafo de waypoints oceânicos + A*
-- [ ] Cenários em JSON/YAML carregáveis pela API
-- [ ] Persistência e replay de execuções (H2/PostgreSQL)
-- [ ] ΔH e ΔS dependentes da temperatura (polinômios de Shomate)
-- [ ] Demanda explícita e elasticidade de preços
-- [ ] Testes de integração da API no Maven (hoje cobertos pelo *smoke test* do CI)
 
 ---
 
