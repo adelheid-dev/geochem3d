@@ -100,4 +100,4 @@ document.querySelectorAll('.drawer-toggle').forEach((btn) => {
 })();
 
 // exposto para depuração no console do navegador
-window.geochem = { api, globe };
+window.geochem = { api, globe, onState };

@@ -1,6 +1,9 @@
 package io.geochem3d.math;
 
-
+/**
+ * Quaternion unitário q = w + xi + yj + zk para rotações 3D sem gimbal lock.
+ * Usado para girar o globo, orientar navios ao longo das rotas e interpolar (SLERP).
+ */
 public record Quaternion(double w, double x, double y, double z) {
 
     public static final Quaternion IDENTITY = new Quaternion(1, 0, 0, 0);

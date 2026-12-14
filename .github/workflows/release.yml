@@ -1,0 +1,61 @@
+name: Release
+
+# Publica uma Release no GitHub quando uma tag vX.Y.Z é enviada:
+#   git tag -a v0.1.0 -m "GeoChem3D 0.1.0" && git push origin v0.1.0
+on:
+  push:
+    tags: [ 'v*.*.*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, testes e publicação
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Conferir tag × versão do pom.xml
+        working-directory: backend
+        run: |
+          POM=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "pom=$POM tag=$TAG"
+          if [ "$POM" != "$TAG" ]; then
+            echo "::error::A tag v$TAG não corresponde à versão $POM do pom.xml"; exit 1
+          fi
+
+      - name: Build + testes + stress
+        working-directory: backend
+        run: |
+          mvn -B -ntp verify
+          mvn -B -ntp test -Pstress
+
+      - name: Notas da versão (CHANGELOG.md)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { on=1; next }
+            on && /^## \[/        { exit }
+            on                    { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "Veja o CHANGELOG.md." > notes.md; fi
+          cat notes.md
+
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR="geochem3d-${GITHUB_REF_NAME}.jar"
+          cp backend/target/geochem3d.jar "$JAR"
+          FLAGS=""
+          case "$GITHUB_REF_NAME" in *-*) FLAGS="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" "$JAR" \
+            --title "GeoChem3D ${GITHUB_REF_NAME}" \
+            --notes-file notes.md $FLAGS

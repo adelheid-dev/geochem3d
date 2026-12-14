@@ -4,9 +4,18 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
+    name: Backend · testes, cobertura e stress
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -18,7 +27,110 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build e testes unitários
-        run: mvn -B verify
+
+      - name: Testes unitários + cobertura (JaCoCo) + jar
+        run: mvn -B -ntp verify -Pcoverage
+
       - name: Testes de stress
-        run: mvn -B test -Pstress
+        run: mvn -B -ntp test -Pstress
+
+      - name: Resumo de cobertura
+        if: always()
+        run: |
+          csv=target/site/jacoco/jacoco.csv
+          if [ -f "$csv" ]; then
+            awk -F, 'NR>1 { bm+=$6; bc+=$7; lm+=$8; lc+=$9 }
+              END { printf "### Cobertura de testes (JaCoCo)\n\n| Métrica | Cobertura |\n|---|---:|\n| Linhas | %.1f%% |\n| Ramos | %.1f%% |\n\n", 100*lc/(lm+lc), 100*bc/(bm+bc) }' \
+              "$csv" >> "$GITHUB_STEP_SUMMARY"
+            echo "_ApiServer e App são validados pelo smoke test, não pelo JUnit._" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publicar relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-jacoco
+          path: backend/target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Publicar jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: geochem3d-jar
+          path: backend/target/geochem3d.jar
+          retention-days: 7
+
+  smoke:
+    name: API · smoke test (jar real, REST + WebSocket)
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: geochem3d-jar
+
+      - name: Subir servidor
+        run: |
+          java -jar geochem3d.jar --port 7070 --frontend frontend > server.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fs http://localhost:7070/api/health > /dev/null && exit 0
+            sleep 1
+          done
+          echo "Servidor não respondeu em 30 s"; cat server.log; exit 1
+
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh http://localhost:7070
+
+      - name: Log do servidor
+        if: failure()
+        run: cat server.log
+
+  frontend:
+    name: Frontend e scripts · verificação estática
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sintaxe JavaScript
+        run: for f in frontend/js/*.js scripts/*.mjs; do node --check "$f" && echo "ok  $f"; done
+
+      - name: Import map do index.html é JSON válido
+        run: |
+          python3 - <<'PY'
+          import json, re
+          html = open('frontend/index.html', encoding='utf-8').read()
+          m = re.search(r'<script type="importmap">(.*?)</script>', html, re.S)
+          assert m, 'import map não encontrado'
+          imports = json.loads(m.group(1))['imports']
+          assert 'three' in imports, 'three ausente no import map'
+          print('import map ok:', ', '.join(imports))
+          PY
+
+      - name: ShellCheck
+        run: shellcheck -S warning scripts/*.sh
+
+  dependency-review:
+    name: Segurança · revisão de dependências
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure

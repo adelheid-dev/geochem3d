@@ -5,7 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-
+/**
+ * Reação química balanceada com dados termodinâmicos padrão.
+ *
+ * @param deltaH_kJ  entalpia de reação ΔH° (kJ por mol de reação, conforme os coeficientes)
+ * @param deltaS_JK  entropia de reação ΔS° (J/K por mol de reação)
+ */
 public record Reaction(List<Term> reactants, List<Term> products, double deltaH_kJ, double deltaS_JK) {
 
     public record Term(int coefficient, Compound compound) {

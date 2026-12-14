@@ -37,6 +37,7 @@ public final class App {
                 case "--autostart" -> autostart = true;
                 case "--console"   -> consoleTicks = (i + 1 < args.length && !args[i + 1].startsWith("--"))
                                                      ? Integer.parseInt(args[++i]) : 365;
+                case "--version", "-v" -> { System.out.println("GeoChem3D " + version()); return; }
                 case "--help", "-h" -> { printHelp(); return; }
                 default -> { System.err.println("Argumento desconhecido: " + args[i]); printHelp(); System.exit(2); }
             }
@@ -68,10 +69,16 @@ public final class App {
         }
         if (autostart) engine.start();
 
-        System.out.printf("GeoChem3D API em http://localhost:%d/api/health (seed=%d)%n", port, seed);
+        System.out.printf("GeoChem3D %s - API em http://localhost:%d/api/health (seed=%d)%n", version(), port, seed);
         if (frontend != null) System.out.printf("Frontend servido em http://localhost:%d/ (de %s)%n", port, frontend.toAbsolutePath().normalize());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> { server.stop(); engine.shutdown(); }));
+    }
+
+    /** Versão gravada no manifesto do jar (Implementation-Version); "dev" ao rodar pela IDE. */
+    static String version() {
+        String v = App.class.getPackage().getImplementationVersion();
+        return v != null ? v : "dev";
     }
 
     private static boolean isPortInUse(Throwable e) {
@@ -125,6 +132,7 @@ public final class App {
         System.out.println("""
             Uso: java -jar geochem3d.jar [opções]
               --console [N]     roda N ticks no console (padrão 365) e sai
+              --version         mostra a versão e sai
               --seed S          semente da simulação (padrão 42)
               --port P          porta HTTP (padrão 7070)
               --tick-ms MS      intervalo entre ticks em execução contínua (padrão 250)

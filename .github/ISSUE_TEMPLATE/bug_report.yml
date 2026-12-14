@@ -1,0 +1,48 @@
+name: 🐞 Relatar bug
+description: Algo não funciona como deveria
+labels: [ bug ]
+body:
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu
+      description: Descreva o problema e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. java -jar geochem3d.jar --seed 42 --autostart
+        2. Criar bloqueio em ...
+        3. Ver erro ...
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: Seed e tick
+      description: A simulação é determinística; com a seed e o tick é possível reproduzir exatamente.
+      placeholder: "seed 42, dia 300"
+  - type: input
+    id: versao
+    attributes:
+      label: Versão
+      description: Saída de `java -jar geochem3d.jar --version`, ou o commit.
+  - type: dropdown
+    id: componente
+    attributes:
+      label: Componente
+      options: [ Motor / simulação, Química, Geopolítica, API REST/WebSocket, Frontend / globo, Build / CI, Outro ]
+  - type: textarea
+    id: ambiente
+    attributes:
+      label: Ambiente
+      placeholder: "Windows 11, JDK 21 (Temurin), Eclipse 2025-12, Chrome 131"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs e prints
+      description: Console do Java, console do navegador (F12) ou capturas de tela.
+      render: text
