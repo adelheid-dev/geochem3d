@@ -3,17 +3,7 @@ package io.geochem3d.math;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Conversões geográficas ↔ R^3 e geometria de grandes círculos.
- *
- * <p>Convenção (compatível com Three.js, Y para cima):
- * <pre>
- *   x =  R cos(lat) cos(lon)
- *   y =  R sin(lat)
- *   z = -R cos(lat) sin(lon)
- * </pre>
- * Assim lon=0/lat=0 aponta para +X e o polo norte para +Y.
- */
+
 public final class GeoMath {
 
     public static final double EARTH_RADIUS_KM = 6371.0;
@@ -47,12 +37,7 @@ public final class GeoMath {
         return a.angleTo(b) * EARTH_RADIUS_KM;
     }
 
-    /**
-     * Amostra o arco de grande círculo entre a e b (pontos na esfera unitária) usando
-     * quaternions: gira-se a em torno de (a × b) por frações do ângulo total.
-     *
-     * @param altitude elevação do arco acima da superfície (0 = rente), aplicada em forma de seno
-     */
+    
     public static List<Vec3> greatCircleArc(Vec3 a, Vec3 b, int segments, double altitude) {
         Vec3 ua = a.normalize(), ub = b.normalize();
         double angle = ua.angleTo(ub);
