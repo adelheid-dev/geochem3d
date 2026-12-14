@@ -52,13 +52,32 @@ public final class App {
 
         if (frontend == null) frontend = locateFrontend();
         ApiServer server = new ApiServer(engine);
-        server.start(port, frontend);
+        try {
+            server.start(port, frontend);
+        } catch (RuntimeException e) {
+            if (isPortInUse(e)) {
+                System.err.printf("""
+                    %nERRO: a porta %d já está em uso.
+                      • No Eclipse, pare a execução anterior (quadrado vermelho no Console), ou
+                      • rode com outra porta: --port 8080
+                    %n""", port);
+                engine.shutdown();
+                System.exit(1);
+            }
+            throw e;
+        }
         if (autostart) engine.start();
 
         System.out.printf("GeoChem3D API em http://localhost:%d/api/health (seed=%d)%n", port, seed);
         if (frontend != null) System.out.printf("Frontend servido em http://localhost:%d/ (de %s)%n", port, frontend.toAbsolutePath().normalize());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> { server.stop(); engine.shutdown(); }));
+    }
+
+    private static boolean isPortInUse(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof java.net.BindException) return true;
+        return false;
     }
 
     /** Procura a pasta frontend relativa ao diretório de execução (raiz do repo ou backend/). */

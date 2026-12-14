@@ -9,7 +9,9 @@
 function resolveBase() {
   const override = new URLSearchParams(location.search).get('api');
   if (override) return override.replace(/\/$/, '');
-  if (location.protocol.startsWith('http') && location.port === '7070') return '';
+  // Servidores de desenvolvimento comuns (Live Server, Vite, etc.) não têm a API: usa o backend padrão
+  const devPorts = ['5500', '5173', '3000', '8000', '63342'];
+  if (location.protocol.startsWith('http') && !devPorts.includes(location.port)) return ''; // servido pelo backend
   return 'http://localhost:7070';
 }
 
