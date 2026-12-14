@@ -20,27 +20,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-/**
- * Camada de exposição: REST/JSON + WebSocket sobre o {@link SimulationEngine}.
- *
- * <pre>
- *  GET    /api/health                      status do servidor
- *  GET    /api/world                       topologia estática (nações, instalações, arcos das rotas)
- *  GET    /api/state                       estado dinâmico do tick atual
- *  GET    /api/events?since=TICK           eventos posteriores a TICK
- *  POST   /api/sim/start | /pause          controla o loop contínuo
- *  POST   /api/sim/step?n=1                avança N ticks manualmente
- *  POST   /api/sim/reset   {"seed":42}     reinicia (seed opcional)
- *  POST   /api/sim/speed?ms=250            intervalo entre ticks
- *  POST   /api/blockades   {...}           cria zona de bloqueio
- *  DELETE /api/blockades/{id}              remove zona de bloqueio
- *  PUT    /api/relations/{a}/{b} {...}     ajusta relação/tarifa/embargo
- *  GET    /api/trade/path?from=A&amp;to=B      melhor rota comercial (Dijkstra)
- *  GET    /api/chemistry/processes         catálogo de processos de refino
- *  POST   /api/chemistry/refine {...}      calcula um lote de refino
- *  WS     /ws/state                        stream {"type":"state","data":...} a cada tick
- * </pre>
- */
+
 public final class ApiServer {
 
     private final SimulationEngine engine;
@@ -80,7 +60,7 @@ public final class ApiServer {
 
     public int port() { return app.port(); }
 
-    // ------------------------------------------------------------------
+  
 
     private void registerRoutes(Javalin app) {
         app.exception(IllegalArgumentException.class, (e, ctx) ->
